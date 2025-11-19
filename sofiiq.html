@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AdStudio Fast Pay</title>
+    
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* --- DESIGN SYSTEM --- */
+        :root {
+            --bg: #050508;
+            --card: rgba(20, 20, 25, 0.9);
+            --green: #00ff88;
+            --blue: #00ccff;
+            --pink: #ff0077;
+            --purple: #bf00ff;
+            --gold: #ffd700;
+            --text: #e0e0e0;
+            --border: 1px solid rgba(255, 255, 255, 0.1);
+            --glow: 0 0 15px rgba(0, 255, 136, 0.3);
+        }
+
+        body {
+            margin: 0; background: var(--bg); color: var(--text);
+            font-family: 'Rajdhani', sans-serif;
+            background-image: radial-gradient(circle at top, #1a0a2e 0%, #000 100%);
+            overflow-x: hidden; user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .app-container { padding: 20px; max-width: 480px; margin: 0 auto; padding-bottom: 100px; }
+
+        /* --- HEADER --- */
+        .header-card {
+            background: linear-gradient(160deg, #1f0a35, #0a0a10);
+            border-radius: 20px; padding: 25px; text-align: center;
+            border: var(--border); box-shadow: var(--glow);
+            margin-bottom: 25px; position: relative; overflow: hidden;
+        }
+        .balance-amount { 
+            font-family: 'Orbitron'; font-size: 48px; font-weight: bold; 
+            color: var(--green); margin: 10px 0; text-shadow: 0 0 10px var(--green);
+        }
+        
+        .uid-badge {
+            background: rgba(255,255,255,0.05); padding: 5px 15px;
+            border-radius: 20px; font-size: 12px; color: #aaa; border: 1px solid #333;
+            display: inline-block;
+        }
+
+        /* --- DASHBOARD GRID --- */
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .box {
+            background: var(--card); border: var(--border); border-radius: 18px;
+            padding: 20px 15px; text-align: center; cursor: pointer;
+            transition: 0.2s; backdrop-filter: blur(10px); position: relative;
+        }
+        .box:active { transform: scale(0.96); background: rgba(255,255,255,0.05); }
+        
+        .icon-circle {
+            width: 50px; height: 50px; margin: 0 auto 10px;
+            background: rgba(255,255,255,0.05); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; box-shadow: 0 0 10px rgba(255,255,255,0.05);
+        }
+
+        /* --- TOAST NOTIFICATION (INSTANT MESSAGE) --- */
+        .toast {
+            visibility: hidden; min-width: 250px; margin-left: -125px;
+            background-color: #111; color: #fff; text-align: center; border-radius: 50px;
+            padding: 16px; position: fixed; z-index: 1000; left: 50%; bottom: 30px;
+            font-size: 17px; border: 1px solid var(--green);
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            transform: translateY(20px); opacity: 0; transition: 0.3s;
+        }
+        .toast.show { visibility: visible; transform: translateY(0); opacity: 1; }
+
+        /* --- MODALS --- */
+        .modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 100;
+            display: none; justify-content: center; align-items: center; padding: 20px;
+        }
+        .modal-box {
+            background: #111; width: 100%; max-width: 350px; border-radius: 20px;
+            padding: 25px; border: 1px solid var(--blue); position: relative;
+            box-shadow: 0 0 30px rgba(0, 204, 255, 0.2); text-align: center;
+        }
+        .close-btn { position: absolute; right: 20px; top: 20px; font-size: 24px; cursor: pointer; color: #666; }
+
+        .action-btn {
+            width: 100%; padding: 15px; background: var(--green); color: black;
+            border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px;
+            margin-top: 15px; display: flex; justify-content: center; align-items: center; gap: 10px;
+        }
+        
+        .link-box {
+            background: #222; padding: 15px; border-radius: 8px; 
+            border: 1px dashed var(--blue); color: var(--blue);
+            word-break: break-all; font-family: monospace; font-size: 13px; margin: 20px 0;
+        }
+
+        .pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 20px 0; }
+        .pay-item {
+            background: rgba(255,255,255,0.05); border: 1px solid #333;
+            border-radius: 12px; padding: 15px; text-align: center; cursor: pointer;
+        }
+        .pay-item.selected { border-color: var(--green); background: rgba(0, 255, 136, 0.1); }
+        .pay-logo { width: 60px; height: 60px; object-fit: contain; margin-bottom: 5px; }
+        
+        .input-field {
+            width: 100%; padding: 12px; background: #000; border: 1px solid #333;
+            color: white; border-radius: 8px; margin-bottom: 10px; box-sizing: border-box;
+        }
+
+        /* Profile List */
+        .profile-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #222; font-size: 14px; color: #ccc; }
+        .profile-val { color: white; font-weight: bold; }
+        
+        /* Minimal Loader */
+        .mini-loader {
+            border: 2px solid #f3f3f3; border-top: 2px solid var(--green); border-radius: 50%;
+            width: 15px; height: 15px; animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+    <script 
+        src='//libtl.com/sdk.js' 
+        data-zone='10211238' 
+        data-sdk='show_10211238'>
+    </script>
+    <div id="toast" class="toast">
+        <i class="fas fa-check-circle" style="color:var(--green)"></i>
+        <span id="toastMsg">Success!</span>
+    </div>
+
+    <div class="app-container">
+        <div class="header-card">
+            <div style="color:#aaa; font-size:12px; letter-spacing:2px;">TOTAL EARNINGS</div>
+            <div class="balance-amount">$<span id="displayBal">0.0000</span></div>
+            <div class="uid-badge">UID: <span id="displayUid">...</span></div>
+        </div>
+
+        <div class="grid">
+            
+            <div class="box" onclick="triggerRealAd()">
+                <div class="icon-circle" style="color:var(--pink); box-shadow:0 0 15px var(--pink);">
+                    <i class="fas fa-play"></i>
+                </div>
+                <div style="font-weight:bold;">Watch Ad</div>
+                <div style="font-size:11px; color:#888;" id="lblReward">Earn Money</div>
+            </div>
+
+            <div class="box" onclick="openModal('withdrawModal')">
+                <div class="icon-circle" style="color:var(--green); box-shadow:0 0 15px var(--green);">
+                    <i class="fas fa-wallet"></i>
+                </div>
+                <div style="font-weight:bold;">Withdraw</div>
+                <div style="font-size:11px; color:#888;">Cash Out</div>
+            </div>
+
+            <div class="box" onclick="openGiftBox()">
+                <div class="icon-circle" style="color:var(--blue); box-shadow:0 0 15px var(--blue);">
+                    <i class="fas fa-gift"></i>
+                </div>
+                <div style="font-weight:bold;">Gift Box</div>
+                <div style="font-size:11px; color:#888;">Share & Earn</div>
+            </div>
+
+            <div class="box" onclick="openGiftBox()">
+                <div class="icon-circle" style="color:var(--gold);">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div style="font-weight:bold;">Referrals</div>
+                <div style="font-size:11px; color:#888;">Count: <span id="displayRef">0</span></div>
+            </div>
+
+            <div class="box" onclick="openModal('profileModal')">
+                <div class="icon-circle" style="color:var(--purple);">
+                    <i class="fas fa-user-circle"></i>
+                </div>
+                <div style="font-weight:bold;">Profile</div>
+                <div style="font-size:11px; color:#888;">My Details</div>
+            </div>
+
+            <div class="box" onclick="joinChannel()">
+                <div class="icon-circle" style="color:#0088cc;">
+                    <i class="fab fa-telegram-plane"></i>
+                </div>
+                <div style="font-weight:bold;">Channel</div>
+                <div style="font-size:11px; color:#888;">Updates</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingOverlay" class="modal" style="background: rgba(0,0,0,0.6);">
+        <div class="modal-box" style="border-color: var(--green); width: 200px; padding: 15px;">
+            <div class="mini-loader"></div>
+            <p style="font-size:14px; color:white; margin-top:10px;">Opening Ad...</p>
+        </div>
+    </div>
+
+    <div id="profileModal" class="modal">
+        <div class="modal-box">
+            <span class="close-btn" onclick="closeModal('profileModal')">&times;</span>
+            <h2 style="color:var(--purple); margin-top:0;">MY PROFILE</h2>
+            <i class="fas fa-user-circle" style="font-size:50px; color:var(--purple); margin-bottom:20px;"></i>
+            
+            <div style="text-align:left; margin-top:10px;">
+                <div class="profile-item">
+                    <span>User ID</span>
+                    <span class="profile-val" id="profUid">...</span>
+                </div>
+                <div class="profile-item">
+                    <span>Current Balance</span>
+                    <span class="profile-val" style="color:var(--green);">$<span id="profBal">0</span></span>
+                </div>
+                <div class="profile-item">
+                    <span>Total Ads Watched</span>
+                    <span class="profile-val" id="profAds">0</span>
+                </div>
+                <div class="profile-item" style="border-bottom:none;">
+                    <span>Total Referrals</span>
+                    <span class="profile-val" id="profRef">0</span>
+                </div>
+            </div>
+            <button class="action-btn" style="background:#333; color:#fff;" onclick="closeModal('profileModal')">CLOSE</button>
+        </div>
+    </div>
+
+    <div id="giftModal" class="modal">
+        <div class="modal-box">
+            <span class="close-btn" onclick="closeModal('giftModal')">&times;</span>
+            <h2 style="color:var(--blue); margin-top:0;">SHARE LINK</h2>
+            <div class="link-box" id="shareLink">Generating...</div>
+            <button class="action-btn" style="background:var(--blue); color:white;" onclick="copyLink()">COPY LINK</button>
+        </div>
+    </div>
+
+    <div id="withdrawModal" class="modal">
+        <div class="modal-box">
+            <span class="close-btn" onclick="closeModal('withdrawModal')">&times;</span>
+            <h2 style="color:var(--green); margin-top:0;">CASH OUT</h2>
+            <div class="pay-grid">
+                <div class="pay-item" id="btnNagad" onclick="selectMethod('Nagad')">
+                    <img src="" id="imgNagad" class="pay-logo">
+                    <div style="font-size:12px; font-weight:bold;">Nagad</div>
+                </div>
+                <div class="pay-item" id="btnRocket" onclick="selectMethod('Rocket')">
+                    <img src="" id="imgRocket" class="pay-logo">
+                    <div style="font-size:12px; font-weight:bold;">Rocket</div>
+                </div>
+            </div>
+            <div id="withdrawForm" style="display:none;">
+                <p style="font-size:12px; color:var(--green);">Method: <span id="selMethodName"></span></p>
+                <input type="number" id="wNumber" class="input-field" placeholder="Wallet Number">
+                <input type="number" id="wAmount" class="input-field" placeholder="Amount ($)">
+                <div style="font-size:10px; color:#666; margin-bottom:10px;">
+                    Min: $<span id="lblMinW">5</span> | Refs: <span id="lblRefTarget">10</span>
+                </div>
+                <button class="action-btn" onclick="processWithdraw()">CONFIRM</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue, update, push, get } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+
+        const firebaseConfig = {
+  apiKey: "AIzaSyB85ppA-xd8Ra22jK8SPpx9fE2fPhGaQUc",
+  authDomain: "ad-bd-tka.firebaseapp.com",
+  databaseURL: "https://ad-bd-tka-default-rtdb.firebaseio.com",
+  projectId: "ad-bd-tka",
+  storageBucket: "ad-bd-tka.firebasestorage.app",
+  messagingSenderId: "410257147420",
+  appId: "1:410257147420:web:53bb470a3319588fb001d9",
+  measurementId: "G-4M8DBY5K24"
+};
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // --- SETUP ---
+        let myUid = localStorage.getItem('ad_uid');
+        if(!myUid) {
+            myUid = 'U' + Math.floor(100000 + Math.random() * 900000);
+            localStorage.setItem('ad_uid', myUid);
+        }
+        document.getElementById('displayUid').innerText = myUid;
+        document.getElementById('profUid').innerText = myUid;
+
+        const currentUrl = window.location.href.split('?')[0];
+        const myReferralLink = `${currentUrl}?ref=${myUid}`;
+        document.getElementById('shareLink').innerText = myReferralLink;
+
+        let userBalance = 0.0;
+        let userAds = 0;
+        let userRefs = 0;
+        let isAdRunning = false;
+
+        let appConfig = {
+            reward: 0.05, minWithdraw: 5, refTarget: 10, tgLink: "https://t.me/",
+            nagadLogo: "https://i.ibb.co/1GzB1f3/nagad-logo.png",
+            rocketLogo: "https://i.ibb.co/d0h3n1J/rocket-logo.png"
+        };
+
+        // --- HELPER: TOAST MESSAGE ---
+        window.showToast = (msg) => {
+            const x = document.getElementById("toast");
+            document.getElementById("toastMsg").innerText = msg;
+            x.className = "toast show";
+            setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000);
+        }
+
+        // --- REFERRAL CHECK ---
+        const urlParams = new URLSearchParams(window.location.search);
+        const referrerUid = urlParams.get('ref');
+        if(referrerUid && referrerUid !== myUid) {
+            const hasBeenReferred = localStorage.getItem('referred_by');
+            if(!hasBeenReferred) {
+                const referrerRef = ref(db, 'users/' + referrerUid);
+                get(referrerRef).then((snapshot) => {
+                    if(snapshot.exists()) {
+                        const rData = snapshot.val();
+                        update(referrerRef, {
+                            balance: (parseFloat(rData.balance) || 0) + 0.500,
+                            referrals: (parseInt(rData.referrals) || 0) + 1
+                        });
+                        localStorage.setItem('referred_by', referrerUid);
+                    }
+                });
+            }
+        }
+
+        // --- SYNC DATA ---
+        onValue(ref(db, 'appConfig'), (snap) => {
+            const data = snap.val();
+            if(data) {
+                appConfig = { ...appConfig, ...data };
+                document.getElementById('lblReward').innerText = `Earn $${appConfig.reward}`;
+                document.getElementById('lblMinW').innerText = appConfig.minWithdraw;
+                document.getElementById('lblRefTarget').innerText = appConfig.refTarget;
+                if(appConfig.nagadLogo) document.getElementById('imgNagad').src = appConfig.nagadLogo;
+                if(appConfig.rocketLogo) document.getElementById('imgRocket').src = appConfig.rocketLogo;
+            }
+        });
+
+        const userRef = ref(db, 'users/' + myUid);
+        onValue(userRef, (snap) => {
+            const data = snap.val();
+            if(data) {
+                userBalance = parseFloat(data.balance || 0);
+                userAds = parseInt(data.adsWatched || 0);
+                userRefs = parseInt(data.referrals || 0);
+            } else {
+                set(userRef, { id: myUid, balance: 0, adsWatched: 0, referrals: 0 });
+            }
+            // Update Dashboard
+            document.getElementById('displayBal').innerText = userBalance.toFixed(4);
+            document.getElementById('displayRef').innerText = userRefs;
+            // Update Profile
+            document.getElementById('profBal').innerText = userBalance.toFixed(4);
+            document.getElementById('profAds').innerText = userAds;
+            document.getElementById('profRef').innerText = userRefs;
+        });
+
+        // --- UI LOGIC ---
+        window.openModal = (id) => document.getElementById(id).style.display = 'flex';
+        window.closeModal = (id) => document.getElementById(id).style.display = 'none';
+        window.joinChannel = () => window.open(appConfig.tgLink, '_blank');
+        window.openGiftBox = () => openModal('giftModal');
+        window.copyLink = () => { navigator.clipboard.writeText(myReferralLink); showToast("Link Copied!"); }
+
+        // --- REAL AD LOGIC (INSTANT PAY) ---
+        window.triggerRealAd = () => {
+            if(userAds >= 200) { showToast("Daily Limit Reached!"); return; }
+
+            // 1. Set flag & Show loader
+            isAdRunning = true;
+            document.getElementById('loadingOverlay').style.display = 'flex';
+
+            // 2. Execute Ad Script
+            try {
+                if (typeof show_10211238 === 'function') {
+                    show_10211238();
+                }
+            } catch (e) { console.log("Ad Error"); }
+        }
+
+        // 3. DETECT RETURN -> PAY INSTANTLY
+        window.addEventListener('focus', function() {
+            if(isAdRunning) {
+                isAdRunning = false; // Stop flag
+                document.getElementById('loadingOverlay').style.display = 'none'; // Hide loader immediately
+
+                // OPTIMISTIC UI UPDATE (Increase balance on screen instantly)
+                // We don't wait for Firebase callback here to make it feel instant
+                userBalance += appConfig.reward;
+                userAds++;
+                document.getElementById('displayBal').innerText = userBalance.toFixed(4);
+                
+                // Update DB in background
+                update(userRef, {
+                    balance: userBalance,
+                    adsWatched: userAds
+                });
+
+                // Show Toast
+                showToast(`$${appConfig.reward} Added!`);
+            }
+        });
+
+        // --- WITHDRAW ---
+        let selectedMethod = "";
+        window.selectMethod = (m) => {
+            selectedMethod = m;
+            document.querySelectorAll('.pay-item').forEach(el => el.classList.remove('selected'));
+            document.getElementById('btn'+m).classList.add('selected');
+            document.getElementById('withdrawForm').style.display = 'block';
+            document.getElementById('selMethodName').innerText = m;
+        }
+
+        window.processWithdraw = () => {
+            const num = document.getElementById('wNumber').value;
+            const amount = parseFloat(document.getElementById('wAmount').value);
+            if(userRefs < appConfig.refTarget) { showToast(`Need ${appConfig.refTarget} Refs!`); return; }
+            if(amount < appConfig.minWithdraw) { showToast(`Min Withdraw $${appConfig.minWithdraw}`); return; }
+            if(amount > userBalance) { showToast("Low Balance!"); return; }
+            if(!num) { showToast("Enter Wallet!"); return; }
+
+            const reqData = { uid: myUid, method: selectedMethod, number: num, amount: amount, status: 'pending', timestamp: Date.now() };
+            push(ref(db, 'withdrawals'), reqData);
+            update(userRef, { balance: userBalance - amount });
+            showToast("Request Sent!");
+            closeModal('withdrawModal');
+        }
+    </script>
+</body>
+</html>
